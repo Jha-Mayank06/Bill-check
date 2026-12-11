@@ -1,0 +1,14 @@
+# Bill Check: notes for Claude Code
+
+- npm workspaces monorepo: `packages/shared` (zod schemas/enums), `apps/api` (Express + Prisma + Postgres).
+- Build shared before the API: `npm run build -w @bill-check/shared`.
+- Type-check: `npm run typecheck`. Tests: `npm test` (needs Postgres; test DB `billcheck_test`, reset by jest globalSetup).
+- New DB change: edit `apps/api/prisma/schema.prisma`, then `npm run db:migrate -- --name <change>`.
+- Rules that must hold:
+  - Bills only come from the BUSY import (`POST /api/v1/import/bills`, `X-Import-Key`). No manual bill entry.
+  - Only bills with a Vehicle No. are delivery bills; others are skipped.
+  - Status moves forward only (see `apps/api/src/modules/bills/bill.state.ts`); other moves return 409.
+  - Every bill change happens in one transaction with a `bill_events` row; the bill row is locked with `FOR UPDATE`.
+  - Server time only; store UTC, show IST.
+  - Drivers never see amounts (`grandTotal`) and only see their own lots (404 for others).
+  - Never log passwords, tokens or the import key.
