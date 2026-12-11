@@ -70,7 +70,17 @@ model Bill {
   // ---- delivery tracking ----
   status      BillStatus @default(CREATED)
   assignedById String?   @map("assigned_by") @db.Uuid // cashier/admin who assigned the driver
-  driverId    String?    @map("driver_id") @db.Uuid
+  driverId    String?    @map("driver_id") @db.Uuid // our own driver (has an account)
+  // A hired / outside driver has no account: name and phone are kept on the bill instead.
+  hiredDriverName  String? @map("hired_driver_name") @db.VarChar(100)
+  hiredDriverPhone String? @map("hired_driver_phone") @db.VarChar(15)
+  // Vehicle actually used for this trip, chosen at assign (null = BUSY's vehicleNo).
+  // Drivers and vehicles are not fixed, so nothing ties a vehicle to a driver account.
+  tripVehicleNo    String? @map("trip_vehicle_no") @db.VarChar(30)
+  vehicleHired     Boolean @default(false) @map("vehicle_hired")
+  // One-time delivery link for a hired driver: only the sha256 of the token is stored.
+  deliveryLinkHash      String?   @unique @map("delivery_link_hash") @db.VarChar(64)
+  deliveryLinkExpiresAt DateTime? @map("delivery_link_expires_at") @db.Timestamptz
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz // imported into Bill Check
   assignedAt  DateTime?  @map("assigned_at") @db.Timestamptz
   loadedAt    DateTime?  @map("loaded_at") @db.Timestamptz
@@ -103,7 +113,7 @@ model BillProof {
   photoPath      String   @map("photo_path") // relative to UPLOAD_DIR
   signaturePath  String   @map("signature_path")
   receivedByName String?  @map("received_by_name") @db.VarChar(100)
-  uploadedById   String   @map("uploaded_by") @db.Uuid
+  uploadedById   String?  @map("uploaded_by") @db.Uuid // null = hired driver through the delivery link
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   bill Bill @relation(fields: [billId], references: [id])

@@ -112,7 +112,8 @@ export function createHttpApi(baseUrl: string): Api {
     },
     getBill: async (id) => billOf(await call(`/bills/${id}`)),
     billEvents: async (id) => (await call<{ data: never }>(`/bills/${id}/events`)).data,
-    assign: async (id, driverId) => billOf(await post(`/bills/${id}/assign`, { driverId })),
+    assign: async (id, input) => billOf(await post(`/bills/${id}/assign`, input)),
+    deliveryLink: (id) => post<{ url: string; expiresAt: string; bill: Bill }>(`/bills/${id}/delivery-link`),
     loaded: async (id) => billOf(await post(`/bills/${id}/loaded`)),
     left: async (id) => billOf(await post(`/bills/${id}/left`)),
     async deliver(id, photo, signature, receivedByName) {

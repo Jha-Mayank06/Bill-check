@@ -1,12 +1,12 @@
 import { Text, View } from 'react-native';
 import { Bill } from '@/api';
-import { fmtDateTime } from '@/format';
+import { driverName, fmtDateTime } from '@/format';
 import { colors } from '@/theme';
 
 export function Timeline({ bill }: { bill: Bill }) {
   const steps: { label: string; at: string | null; who?: string | null }[] = [
     { label: 'Billed in BUSY', at: bill.billedAt, who: bill.salesman ? `Salesman ${bill.salesman}` : null },
-    { label: 'Driver assigned', at: bill.assignedAt, who: bill.driver ? `${bill.driver.name}${bill.assignedBy ? ` · by ${bill.assignedBy.name}` : ''}` : null },
+    { label: 'Driver assigned', at: bill.assignedAt, who: driverName(bill) ? `${driverName(bill)} · ${bill.vehicleNo}${bill.assignedBy ? ` · by ${bill.assignedBy.name}` : ''}` : null },
     { label: 'Loaded', at: bill.loadedAt },
     { label: 'Left the shop', at: bill.leftAt },
     { label: 'Delivered', at: bill.deliveredAt },

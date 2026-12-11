@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Bill } from '@/api';
-import { fmtMoney, itemsSummary, sinceText } from '@/format';
+import { driverName, fmtMoney, itemsSummary, sinceText } from '@/format';
 import { colors } from '@/theme';
 import { Card, StatusChip } from './ui';
 
@@ -31,7 +31,7 @@ export function BillCard({ bill, onPress, showDriver = true }: { bill: Bill; onP
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
         <Text style={{ color: colors.muted, fontSize: 13 }}>
-          {showDriver ? (bill.driver ? `Driver: ${bill.driver.name}` : 'No driver yet') : `Vehicle ${bill.vehicleNo}`}
+          {showDriver ? (driverName(bill) ? `Driver: ${driverName(bill)} · ${bill.vehicleNo}` : 'No driver yet') : `Vehicle ${bill.vehicleNo}`}
         </Text>
         {bill.grandTotal != null ? <Text style={{ fontWeight: '700', color: colors.text }}>{fmtMoney(bill.grandTotal)}</Text> : null}
       </View>

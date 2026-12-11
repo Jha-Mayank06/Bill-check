@@ -73,3 +73,8 @@ export function itemsSummary(items: { name: string; qty: number; unit?: string |
   const first = `${items[0].qty} ${items[0].unit ?? ''} ${items[0].name}`.replace(/\s+/g, ' ');
   return items.length > 1 ? `${first} + ${items.length - 1} more` : first;
 }
+
+/** Who drives this bill: our driver, or a hired / outside one. */
+export function driverName(b: { driver: { name: string } | null; hiredDriver: { name: string } | null }) {
+  return b.driver?.name ?? (b.hiredDriver ? `${b.hiredDriver.name} (hired)` : null);
+}

@@ -13,4 +13,6 @@
   - Every bill change happens in one transaction with a `bill_events` row; the bill row is locked with `FOR UPDATE`.
   - Server time only; store UTC, show IST.
   - Drivers never see amounts (`grandTotal`) and only see their own lots (404 for others).
+  - Hired / outside drivers have no account: staff do their steps, or they use the one-time delivery link (`/d/:token`, only its sha256 is stored; tokens are redacted from request logs).
+  - The vehicle is chosen per trip at assign (`tripVehicleNo`); nothing ties a vehicle to a driver account.
   - Never log passwords, tokens or the import key.

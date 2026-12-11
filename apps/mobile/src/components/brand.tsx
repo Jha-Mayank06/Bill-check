@@ -5,7 +5,7 @@ import { colors } from '@/theme';
 // Shop photos, cropped and compressed (originals are kept with the project's brand files).
 export const IMAGES = {
   logo: require('../../assets/brand/logo.jpg'),
-  loginBuilding: require('../../assets/brand/login-building.jpg'),
+  loginShop: require('../../assets/brand/login-shop.jpg'), // real photo of the main branch
   mainShop: require('../../assets/brand/main-shop.jpg'),
   facade: require('../../assets/brand/facade.jpg'),
   showroom: require('../../assets/brand/showroom-bg.jpg'),

@@ -29,7 +29,7 @@ export default function Login() {
   };
 
   return (
-    <ImageBackground source={IMAGES.loginBuilding} style={{ flex: 1, backgroundColor: colors.primaryDark }} imageStyle={FILL} resizeMode="cover">
+    <ImageBackground source={IMAGES.loginShop} style={{ flex: 1, backgroundColor: colors.primaryDark }} imageStyle={FILL} resizeMode="cover">
     <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,30,80,0.45)' }]} pointerEvents="none" />
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', backgroundColor: 'rgba(10,20,55,0.45)' }} pointerEvents="none" />
     <SafeAreaView style={{ flex: 1 }}>

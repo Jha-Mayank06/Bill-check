@@ -34,11 +34,18 @@ export interface Bill {
   partyPhone: string | null;
   address: string | null;
   salesman: string | null;
+  /** Vehicle for this trip (chosen at assign), else BUSY's */
   vehicleNo: string;
+  busyVehicleNo: string;
+  vehicleHired: boolean;
   items: Item[];
   grandTotal?: number;
   status: BillStatus;
   driver: Person | null;
+  /** Outside driver with no account (driver is null then) */
+  hiredDriver: { name: string; phone: string | null } | null;
+  deliveryLinkActive?: boolean;
+  deliveryLinkExpiresAt?: string | null;
   assignedBy: Person | null;
   createdAt: string;
   assignedAt: string | null;
@@ -94,6 +101,14 @@ export interface LocalFile {
   previewUri?: string;
 }
 
+/** One of our drivers (driverId) or a hired / outside driver. The vehicle is chosen per trip. */
+export interface AssignInput {
+  driverId?: string;
+  hiredDriver?: { name: string; phone: string };
+  vehicleNo?: string;
+  vehicleHired?: boolean;
+}
+
 export interface NewStaff {
   name: string;
   phone?: string;
@@ -112,7 +127,9 @@ export interface Api {
   listBills(q: BillQuery): Promise<Page<Bill>>;
   getBill(id: string): Promise<Bill>;
   billEvents(id: string): Promise<BillEvent[]>;
-  assign(id: string, driverId: string): Promise<Bill>;
+  assign(id: string, input: AssignInput): Promise<Bill>;
+  /** New one-time delivery link for a hired driver (sent on WhatsApp) */
+  deliveryLink(id: string): Promise<{ url: string; expiresAt: string; bill: Bill }>;
   loaded(id: string): Promise<Bill>;
   left(id: string): Promise<Bill>;
   deliver(id: string, photo: LocalFile, signature: LocalFile, receivedByName?: string): Promise<Bill>;

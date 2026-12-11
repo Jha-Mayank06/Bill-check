@@ -16,6 +16,8 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(8),
   CORS_ORIGIN: z.string().optional(),
+  /** Public address of this API, used in delivery links for hired drivers (e.g. https://billcheck.example.com). */
+  PUBLIC_URL: z.string().url().optional(),
   LOG_LEVEL: z.string().default('info'),
   TZ_DISPLAY: z.string().default('Asia/Kolkata'),
 });

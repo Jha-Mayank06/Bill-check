@@ -1,7 +1,7 @@
 import { Image, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, Bill } from '@/api';
-import { fmtDateTime, fmtDuration } from '@/format';
+import { driverName, fmtDateTime, fmtDuration } from '@/format';
 import { colors } from '@/theme';
 
 /** The locked summary of a delivered bill. */
@@ -17,7 +17,8 @@ export function StampCard({ bill }: { bill: Bill }) {
     ['Total time', fmtDuration(bill.totalMinutes)],
     ['Travel time', fmtDuration(bill.travelMinutes)],
     ['Assigned by', bill.assignedBy?.name ?? '—'],
-    ['Driver', bill.driver?.name ?? '—'],
+    ['Driver', driverName(bill) ?? '—'],
+    ['Vehicle', bill.vehicleNo],
   ];
   const noProof = !bill.proof;
   return (

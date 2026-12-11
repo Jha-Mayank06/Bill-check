@@ -5,14 +5,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { api, Bill } from '@/api';
 import { useMe } from '@/auth';
-import { DriverPicker } from '@/components/DriverPicker';
+import { AssignSheet } from '@/components/AssignSheet';
 import { StampCard } from '@/components/StampCard';
 import { Timeline } from '@/components/Timeline';
 import { Button, Card, Dialog, ErrorBox, InfoRow, Loading, SectionTitle, StatusChip } from '@/components/ui';
-import { fmtMoney, fmtPhone } from '@/format';
+import { fmtDateTime, fmtMoney, fmtPhone } from '@/format';
 import { colors } from '@/theme';
 
 type Pending = null | 'left' | 'cancel' | 'close';
+
+const waNumber = (phone: string) => phone.replace(/\D/g, '').replace(/^(?=\d{10}$)/, '91');
 
 export default function BillDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,6 +24,7 @@ export default function BillDetail() {
   const [picker, setPicker] = useState(false);
   const [dialog, setDialog] = useState<Pending>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [linkMsg, setLinkMsg] = useState<string | null>(null);
 
   const q = useQuery({ queryKey: ['bill', id], queryFn: () => api.getBill(id), refetchInterval: 30_000 });
 
@@ -37,7 +40,6 @@ export default function BillDetail() {
     onError: (e) => {
       setActionError((e as Error).message);
       setDialog(null);
-      setPicker(false);
       qc.invalidateQueries({ queryKey: ['bill', id] });
     },
   });
@@ -57,6 +59,21 @@ export default function BillDetail() {
   const canCancel = office && open && (me.role === 'ADMIN' ? true : b.status === 'CREATED' || b.status === 'ASSIGNED');
   const canAssign = office && ['CREATED', 'ASSIGNED', 'LOADED'].includes(b.status);
   const canClose = me.role === 'ADMIN' && ['ASSIGNED', 'LOADED', 'LEFT'].includes(b.status);
+  // A hired / outside driver has no account: the counter does the steps, or the driver uses the WhatsApp link.
+  const hired = office && !!b.hiredDriver && ['ASSIGNED', 'LOADED', 'LEFT'].includes(b.status);
+  const doSteps = driver || hired;
+
+  const sendLink = () =>
+    act.mutate(async () => {
+      const r = await api.deliveryLink(b.id);
+      const text =
+        `Anand Marble delivery: ${b.partyName}, ${b.address ?? ''} (${b.billNo}).\n` +
+        `Open this link, tap "Leaving" when you go, and at the site take a photo and the customer's signature:\n${r.url}\n` +
+        `डिलीवरी के बाद इस लिंक पर फोटो और ग्राहक के हस्ताक्षर भेजें।`;
+      if (api.demo) setLinkMsg(text);
+      else await Linking.openURL(`https://wa.me/${waNumber(b.hiredDriver!.phone ?? '')}?text=${encodeURIComponent(text)}`);
+      return r.bill;
+    });
   const mapUrl = b.address
     ? Platform.select({
         android: `geo:0,0?q=${encodeURIComponent(b.address)}`,
@@ -71,7 +88,7 @@ export default function BillDetail() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}
       >
-        {actionError ? <ErrorBox message={actionError} /> : null}
+        {actionError && !picker ? <ErrorBox message={actionError} /> : null}
 
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -87,27 +104,57 @@ export default function BillDetail() {
             <InfoRow icon="call-outline" label="Customer phone" value="Not in BUSY" />
           )}
           <InfoRow icon="location-outline" label={mapUrl ? 'Address (tap for map)' : 'Address'} value={b.address ?? '—'} onPress={mapUrl ? () => Linking.openURL(mapUrl) : undefined} />
-          <InfoRow icon="bus-outline" label="Vehicle" value={b.vehicleNo} />
-          {office ? <InfoRow icon="person-outline" label="Driver" value={b.driver ? `${b.driver.name} (${b.driver.empId})` : 'Not assigned yet'} /> : null}
+          <InfoRow
+            icon="bus-outline"
+            label={b.vehicleNo !== b.busyVehicleNo ? `Vehicle for this trip (BUSY had ${b.busyVehicleNo})` : 'Vehicle'}
+            value={`${b.vehicleNo}${b.vehicleHired ? ' · rented' : ''}`}
+          />
+          {office && b.hiredDriver ? (
+            <InfoRow
+              icon="person-add-outline"
+              label={b.hiredDriver.phone ? 'Hired driver (tap to call)' : 'Hired driver'}
+              value={`${b.hiredDriver.name}${b.hiredDriver.phone ? ` · ${fmtPhone(b.hiredDriver.phone)}` : ''}`}
+              onPress={b.hiredDriver.phone ? () => Linking.openURL(`tel:${b.hiredDriver!.phone}`) : undefined}
+            />
+          ) : office ? (
+            <InfoRow icon="person-outline" label="Driver" value={b.driver ? `${b.driver.name} (${b.driver.empId})` : 'Not assigned yet'} />
+          ) : null}
           {b.grandTotal != null ? <InfoRow icon="cash-outline" label="Bill amount" value={fmtMoney(b.grandTotal)} /> : null}
         </Card>
 
         {/* ---- the one next step ---- */}
-        {driver && b.status === 'ASSIGNED' ? (
+        {doSteps && b.status === 'ASSIGNED' ? (
           <Button big icon="cube" title="Goods loaded on vehicle" loading={act.isPending} onPress={() => act.mutate(() => api.loaded(b.id))} style={{ marginBottom: 12 }} />
         ) : null}
-        {driver && b.status === 'LOADED' ? (
+        {doSteps && b.status === 'LOADED' ? (
           <Button big icon="navigate" title="Leaving for delivery" onPress={() => setDialog('left')} style={{ marginBottom: 12 }} />
         ) : null}
-        {driver && b.status === 'LEFT' ? (
-          <Button big icon="camera" title="Deliver: photo + signature" onPress={() => router.push(`/deliver/${b.id}`)} style={{ marginBottom: 12 }} />
+        {doSteps && b.status === 'LEFT' ? (
+          <Button
+            big={driver}
+            variant={driver ? 'primary' : 'secondary'}
+            icon="camera"
+            title={driver ? 'Deliver: photo + signature' : 'Take photo + signature on this phone'}
+            onPress={() => router.push(`/deliver/${b.id}`)}
+            style={{ marginBottom: 12 }}
+          />
+        ) : null}
+        {hired && b.hiredDriver?.phone ? (
+          <Card style={{ borderColor: '#BBF7D0' }}>
+            <Button icon="logo-whatsapp" title={b.deliveryLinkActive ? 'Send delivery link again' : 'Send delivery link on WhatsApp'} onPress={sendLink} loading={act.isPending} style={{ backgroundColor: '#15803D', borderColor: '#15803D' }} />
+            <Text style={{ color: colors.muted, marginTop: 8, fontSize: 13 }}>
+              {b.deliveryLinkActive && b.deliveryLinkExpiresAt
+                ? `Link sent. ${b.hiredDriver.name.split(' ')[0]} can mark "Leaving" and send the photo and signature until ${fmtDateTime(b.deliveryLinkExpiresAt)}.`
+                : `${b.hiredDriver.name.split(' ')[0]} opens it on their phone, taps "Leaving", and at the site sends the photo and signature. No app needed.`}
+            </Text>
+          </Card>
         ) : null}
         {canAssign ? (
           <Button
             big={b.status === 'CREATED'}
             icon="car"
             variant={b.status === 'CREATED' ? 'primary' : 'secondary'}
-            title={b.driver ? 'Change driver' : 'Assign driver'}
+            title={b.driver || b.hiredDriver ? 'Change driver or vehicle' : 'Assign driver'}
             onPress={() => setPicker(true)}
             style={{ marginBottom: 12 }}
           />
@@ -154,13 +201,24 @@ export default function BillDetail() {
         ) : null}
       </ScrollView>
 
-      <DriverPicker
+      <AssignSheet
         visible={picker}
-        currentDriverId={b.driver?.id}
+        bill={b}
         busy={act.isPending}
-        onClose={() => setPicker(false)}
-        onPick={(driverId) => act.mutate(() => api.assign(b.id, driverId))}
+        error={picker ? actionError : null}
+        onClose={() => { setPicker(false); setActionError(null); }}
+        onAssign={(input) => act.mutate(() => api.assign(b.id, input))}
       />
+      <Dialog
+        visible={!!linkMsg}
+        title="WhatsApp message (demo)"
+        message="On the phone this opens WhatsApp to the hired driver with this message ready to send:"
+        confirmText="OK"
+        onCancel={() => setLinkMsg(null)}
+        onConfirm={() => setLinkMsg(null)}
+      >
+        <Text style={{ color: colors.text, backgroundColor: '#DCF8C6', padding: 12, borderRadius: 10, lineHeight: 20 }}>{linkMsg}</Text>
+      </Dialog>
       <Dialog
         visible={dialog === 'left'}
         title="Leaving now?"

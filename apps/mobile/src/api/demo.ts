@@ -2,7 +2,7 @@
  * Demo mode: the whole app runs on sample data in memory, with the same rules as the server.
  * Used for previews and staff training. Nothing is saved.
  */
-import { Api, ApiError, Bill, BillEvent, BillStatus, Item, Person, Role, User } from './types';
+import { Api, ApiError, AssignInput, Bill, BillEvent, BillStatus, Item, Person, Role, User } from './types';
 
 const DEMO_PASSWORD = 'demo1234';
 const min = 60_000;
@@ -31,6 +31,11 @@ interface Row {
   address: string | null;
   salesman: string | null;
   vehicleNo: string;
+  tripVehicleNo: string | null;
+  vehicleHired: boolean;
+  hiredDriverName: string | null;
+  hiredDriverPhone: string | null;
+  linkUntil: string | null;
   items: Item[];
   grandTotal: number;
   status: BillStatus;
@@ -52,6 +57,7 @@ let codeSeq = 0;
 function makeBill(p: {
   no: number; party: string; phone: string | null; address: string; items: Item[]; total: number;
   billedMin: number; status: BillStatus; driver?: string; steps?: number[]; vehicle?: string;
+  hired?: { name: string; phone: string; vehicle: string };
 }): Row {
   codeSeq++;
   const d = new Date();
@@ -69,10 +75,15 @@ function makeBill(p: {
     address: p.address,
     salesman: 'Amit',
     vehicleNo: p.vehicle ?? 'BR01GF7839',
+    tripVehicleNo: p.hired?.vehicle ?? null,
+    vehicleHired: !!p.hired,
+    hiredDriverName: p.hired?.name ?? null,
+    hiredDriverPhone: p.hired?.phone ?? null,
+    linkUntil: null,
     items: p.items,
     grandTotal: p.total,
     status: p.status,
-    driverId: reached('ASSIGNED') ? p.driver ?? 'u-drv1' : null,
+    driverId: reached('ASSIGNED') && !p.hired ? p.driver ?? 'u-drv1' : null,
     assignedById: reached('ASSIGNED') ? 'u-csh' : null,
     createdAt: ago(p.billedMin - 1),
     assignedAt: reached('ASSIGNED') ? ago(assignM ?? p.billedMin - 5) : null,
@@ -91,9 +102,9 @@ function makeBill(p: {
     row.events.push({ id: nid(), event, actor: a ? { id: a.id, empId: a.empId, name: a.name, role: a.role } : null, createdAt: at, meta: meta ?? null });
   };
   ev('CREATED', null, row.createdAt, { source: 'BUSY' });
-  ev('ASSIGNED', 'u-csh', row.assignedAt, { toDriverName: person(row.driverId)?.name });
-  ev('LOADED', row.driverId, row.loadedAt);
-  ev('LEFT', row.driverId, row.leftAt);
+  ev('ASSIGNED', 'u-csh', row.assignedAt, { toDriverName: person(row.driverId)?.name ?? p.hired?.name });
+  ev('LOADED', p.hired ? 'u-csh' : row.driverId, row.loadedAt);
+  ev('LEFT', p.hired ? 'u-csh' : row.driverId, row.leftAt);
   if (row.deliveredAt) {
     ev('DELIVERED', row.driverId, row.deliveredAt);
     row.proof = { photo: SAMPLE_PHOTO, signature: SAMPLE_SIGNATURE, receivedByName: p.party.split(' ')[0], at: row.deliveredAt };
@@ -117,11 +128,12 @@ const tile = (name: string, qty: number, unit = 'BOX'): Item => ({ name, qty, un
 const bills: Row[] = [
   makeBill({ no: 7731, party: 'Ravi Kumar', phone: '+919876543210', address: 'Ward 4, Main Road, Parsa', items: [tile('Kajaria Tile 600x600 Glossy', 24), tile('Tile Adhesive 20kg', 6, 'BAG')], total: 45210, billedMin: 6, status: 'CREATED' }),
   makeBill({ no: 7730, party: 'Sunita Devi', phone: '+919123456780', address: 'Near Durga Mandir, Parsa Bazar', items: [tile('Makrana White Marble', 180, 'SQFT')], total: 61200, billedMin: 14, status: 'CREATED', vehicle: 'BR01HC2210' }),
-  makeBill({ no: 7728, party: 'Mohd. Irfan', phone: '+919934455667', address: 'Station Road, Parsa', items: [tile('Kajaria Floor Tile 800x800', 40)], total: 98400, billedMin: 35, status: 'ASSIGNED', driver: 'u-drv1', steps: [20] }),
+  makeBill({ no: 7728, party: 'Mohd. Irfan', phone: '+919934455667', address: 'Station Road, Parsa', items: [tile('Kajaria Floor Tile 800x800', 40)], total: 98400, billedMin: 35, status: 'ASSIGNED', driver: 'u-drv1', steps: [20], vehicle: 'BR01HC2210' }),
   makeBill({ no: 7725, party: 'Shree Ram Constructions', phone: '+919431112233', address: 'Site: New Colony, Block B, Parsa', items: [tile('Granite Black Galaxy', 220, 'SQFT'), tile('Kajaria Wall Tile 300x450', 30)], total: 142500, billedMin: 70, status: 'LOADED', driver: 'u-drv1', steps: [60, 40] }),
-  makeBill({ no: 7722, party: 'Anil Singh', phone: '+919709988776', address: 'Gandhi Chowk, Parsa', items: [tile('Kajaria Tile 600x1200', 18)], total: 52300, billedMin: 120, status: 'LEFT', driver: 'u-drv2', steps: [110, 95, 80] }),
+  makeBill({ no: 7722, party: 'Anil Singh', phone: '+919709988776', address: 'Gandhi Chowk, Parsa', items: [tile('Kajaria Tile 600x1200', 18)], total: 52300, billedMin: 120, status: 'LEFT', driver: 'u-drv2', steps: [110, 95, 80], vehicle: 'BR01GF7839' }),
+  makeBill({ no: 7724, party: 'Rajesh Builders', phone: '+919835544332', address: 'Near Block Office, Parsa', items: [tile('Makrana White Marble', 320, 'SQFT'), tile('Granite Steel Grey', 90, 'SQFT')], total: 176400, billedMin: 90, status: 'LOADED', steps: [75, 50], vehicle: 'BR01GF7839', hired: { name: 'Sonu (Raju Transport)', phone: '+919771122334', vehicle: 'BR06GA1234' } }),
   makeBill({ no: 7719, party: 'Geeta Kumari', phone: '+919801234567', address: 'Mahavir Nagar, Parsa', items: [tile('Kota Stone', 150, 'SQFT')], total: 27800, billedMin: 240, status: 'DELIVERED', driver: 'u-drv1', steps: [230, 215, 200, 150] }),
-  makeBill({ no: 7716, party: 'Vikas Hardware', phone: '+919572233445', address: 'Bus Stand Road, Parsa', items: [tile('Kajaria Tile 600x600 Matt', 50)], total: 88900, billedMin: 300, status: 'DELIVERED', driver: 'u-drv2', steps: [290, 280, 270, 215] }),
+  makeBill({ no: 7716, party: 'Vikas Hardware', phone: '+919572233445', address: 'Bus Stand Road, Parsa', items: [tile('Kajaria Tile 600x600 Matt', 50)], total: 88900, billedMin: 300, status: 'DELIVERED', driver: 'u-drv2', steps: [290, 280, 270, 215], vehicle: 'BR01HC2210' }),
 ];
 
 let lastNewBill = Date.now();
@@ -138,9 +150,12 @@ function serialize(r: Row, viewer: User): Bill {
   return {
     id: r.id, uniqueCode: r.uniqueCode, billNo: r.billNo, branch: 'PRS', billedAt: r.billedAt,
     partyName: r.partyName, partyPhone: r.partyPhone, address: r.address, salesman: r.salesman,
-    vehicleNo: r.vehicleNo, items: r.items,
+    vehicleNo: r.tripVehicleNo ?? r.vehicleNo, busyVehicleNo: r.vehicleNo, vehicleHired: r.vehicleHired, items: r.items,
     grandTotal: viewer.role === 'ADMIN' ? r.grandTotal : undefined,
     status: r.status, driver: person(r.driverId), assignedBy: person(r.assignedById),
+    hiredDriver: r.hiredDriverName ? { name: r.hiredDriverName, phone: r.hiredDriverPhone } : null,
+    deliveryLinkActive: viewer.role !== 'DRIVER' && !!r.linkUntil && Date.parse(r.linkUntil) > Date.now(),
+    deliveryLinkExpiresAt: viewer.role !== 'DRIVER' ? r.linkUntil : null,
     createdAt: r.createdAt, assignedAt: r.assignedAt, loadedAt: r.loadedAt, leftAt: r.leftAt,
     deliveredAt: r.deliveredAt, cancelledAt: r.cancelledAt, cancelReason: r.cancelReason,
     closedWithoutProofReason: r.closedWithoutProofReason,
@@ -163,6 +178,13 @@ export function createDemoApi(): Api {
     const viewer = need();
     const b = bills.find((x) => x.id === id);
     if (!b || (viewer.role === 'DRIVER' && b.driverId !== viewer.id)) throw new ApiError(404, 'NOT_FOUND', 'Bill not found');
+    return b;
+  };
+  /** Driver steps: our driver on their own lot, or staff for a hired driver (no account). */
+  const stepBill = (id: string) => {
+    const viewer = need();
+    const b = find(id);
+    if (viewer.role !== 'DRIVER' && !b.hiredDriverName) throw new ApiError(403, 'FORBIDDEN', 'Only the assigned driver can do this step');
     return b;
   };
   const final = (b: Row) => {
@@ -212,7 +234,7 @@ export function createDemoApi(): Api {
       if (q.from) rows = rows.filter((b) => b.billedAt >= q.from!);
       if (q.q) {
         const s = q.q.toLowerCase();
-        rows = rows.filter((b) => [b.billNo, b.uniqueCode, b.partyName, b.partyPhone ?? '', b.vehicleNo].some((v) => v.toLowerCase().includes(s)));
+        rows = rows.filter((b) => [b.billNo, b.uniqueCode, b.partyName, b.partyPhone ?? '', b.vehicleNo, b.tripVehicleNo ?? '', b.hiredDriverName ?? ''].some((v) => v.toLowerCase().includes(s)));
       }
       rows = [...rows].sort((a, b) => b.billedAt.localeCompare(a.billedAt));
       return { data: rows.map((r) => serialize(r, viewer)), total: rows.length, page: 1, limit: 100 };
@@ -224,21 +246,49 @@ export function createDemoApi(): Api {
     async billEvents(id) {
       return [...find(id).events];
     },
-    async assign(id, driverId) {
+    async assign(id, input: AssignInput) {
       need('ADMIN', 'CASHIER');
       const b = find(id);
       final(b);
       if (b.status === 'LEFT') throw new ApiError(409, 'BILL_INVALID_STATUS', 'The load has already left');
-      const d = users.find((u) => u.id === driverId && u.role === 'DRIVER' && u.isActive);
-      if (!d) throw new ApiError(400, 'INVALID_DRIVER', 'Choose an active driver');
-      const re = b.driverId !== null;
-      Object.assign(b, { status: 'ASSIGNED', driverId, assignedById: need().id, assignedAt: new Date().toISOString(), loadedAt: null });
-      event(b, re ? 'REASSIGNED' : 'ASSIGNED', { toDriverName: d.name });
+      if (!!input.driverId === !!input.hiredDriver) throw new ApiError(400, 'VALIDATION', 'Choose one of our drivers or enter a hired driver');
+      let name: string;
+      if (input.driverId) {
+        const d = users.find((u) => u.id === input.driverId && u.role === 'DRIVER' && u.isActive);
+        if (!d) throw new ApiError(400, 'INVALID_DRIVER', 'Choose an active driver');
+        name = d.name;
+      } else {
+        const h = input.hiredDriver!;
+        if (h.name.trim().length < 2) throw new ApiError(400, 'VALIDATION', "Enter the driver's name");
+        if (!/^[6-9]\d{9}$/.test(h.phone.replace(/\D/g, '').slice(-10))) throw new ApiError(400, 'VALIDATION', 'Enter a 10-digit mobile number');
+        name = h.name.trim();
+      }
+      const vehicle = input.vehicleNo ? input.vehicleNo.toUpperCase().replace(/[\s-]/g, '') : null;
+      if (vehicle !== null && vehicle.length < 4) throw new ApiError(400, 'VALIDATION', 'Enter the vehicle number');
+      const re = b.driverId !== null || b.hiredDriverName !== null;
+      Object.assign(b, {
+        status: 'ASSIGNED', driverId: input.driverId ?? null,
+        hiredDriverName: input.hiredDriver ? name : null,
+        hiredDriverPhone: input.hiredDriver ? `+91${input.hiredDriver.phone.replace(/\D/g, '').slice(-10)}` : null,
+        tripVehicleNo: vehicle && vehicle !== b.vehicleNo ? vehicle : null,
+        vehicleHired: !!input.vehicleHired,
+        assignedById: need().id, assignedAt: new Date().toISOString(), loadedAt: null, linkUntil: null,
+      });
+      event(b, re ? 'REASSIGNED' : 'ASSIGNED', { toDriverName: name, vehicleNo: b.tripVehicleNo ?? b.vehicleNo, vehicleHired: b.vehicleHired });
       return serialize(b, need());
     },
-    async loaded(id) {
-      need('DRIVER');
+    async deliveryLink(id) {
+      need('ADMIN', 'CASHIER');
       const b = find(id);
+      final(b);
+      if (!b.hiredDriverName) throw new ApiError(400, 'NOT_HIRED_DRIVER', 'Delivery links are only for hired / outside drivers');
+      if (b.status === 'CREATED') throw new ApiError(409, 'BILL_INVALID_STATUS', 'Assign the driver first');
+      b.linkUntil = new Date(Date.now() + 48 * 60 * min).toISOString();
+      event(b, 'LINK_SENT', { to: b.hiredDriverName });
+      return { url: `https://billcheck.example.com/d/${nid().replace(/-/g, '').slice(0, 32)}`, expiresAt: b.linkUntil, bill: serialize(b, need()) };
+    },
+    async loaded(id) {
+      const b = stepBill(id);
       if (b.status === 'ASSIGNED') {
         Object.assign(b, { status: 'LOADED', loadedAt: new Date().toISOString() });
         event(b, 'LOADED');
@@ -246,8 +296,7 @@ export function createDemoApi(): Api {
       return serialize(b, need());
     },
     async left(id) {
-      need('DRIVER');
-      const b = find(id);
+      const b = stepBill(id);
       if (b.status === 'ASSIGNED') throw new ApiError(409, 'BILL_INVALID_STATUS', 'Mark the bill loaded first');
       if (b.status === 'LOADED') {
         Object.assign(b, { status: 'LEFT', leftAt: new Date().toISOString() });
@@ -257,8 +306,7 @@ export function createDemoApi(): Api {
     },
     async deliver(id, photo, signature, receivedByName) {
       await wait();
-      need('DRIVER');
-      const b = find(id);
+      const b = stepBill(id);
       if (b.status !== 'LEFT' && b.status !== 'DELIVERED') throw new ApiError(409, 'BILL_INVALID_STATUS', 'Mark the bill left first');
       if (b.status === 'LEFT') {
         const now = new Date().toISOString();
@@ -275,7 +323,7 @@ export function createDemoApi(): Api {
       if (viewer.role === 'CASHIER' && !['CREATED', 'ASSIGNED'].includes(b.status)) {
         throw new ApiError(403, 'FORBIDDEN', 'Only Admin can cancel a bill after it is loaded');
       }
-      Object.assign(b, { status: 'CANCELLED', cancelledAt: new Date().toISOString(), cancelReason: reason });
+      Object.assign(b, { status: 'CANCELLED', cancelledAt: new Date().toISOString(), cancelReason: reason, linkUntil: null });
       event(b, 'CANCELLED', { reason });
       return serialize(b, viewer);
     },
@@ -284,7 +332,7 @@ export function createDemoApi(): Api {
       const b = find(id);
       final(b);
       if (b.status === 'CREATED') throw new ApiError(409, 'BILL_INVALID_STATUS', 'Assign a driver first');
-      Object.assign(b, { status: 'DELIVERED', deliveredAt: new Date().toISOString(), closedWithoutProofReason: reason });
+      Object.assign(b, { status: 'DELIVERED', deliveredAt: new Date().toISOString(), closedWithoutProofReason: reason, linkUntil: null });
       event(b, 'CLOSED_WITHOUT_PROOF', { reason });
       return serialize(b, viewer);
     },
