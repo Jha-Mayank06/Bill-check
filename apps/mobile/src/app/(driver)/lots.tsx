@@ -1,11 +1,11 @@
-import { FlatList, RefreshControl, Text } from 'react-native';
+import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, BillStatus } from '@/api';
 import { useMe } from '@/auth';
 import { BillCard } from '@/components/BillCard';
+import { IMAGES, PhotoHeader } from '@/components/brand';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
-import { colors } from '@/theme';
 
 const ORDER: Partial<Record<BillStatus, number>> = { LEFT: 0, LOADED: 1, ASSIGNED: 2 };
 
@@ -22,9 +22,12 @@ export default function MyLots() {
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}
       ListHeaderComponent={
         <>
-          <Text style={{ fontSize: 15, color: colors.muted, marginBottom: 12 }}>
-            Namaste {me.name.split(' ')[0]} · {rows.length ? `${rows.length} lot${rows.length > 1 ? 's' : ''} to deliver` : 'no lots right now'}
-          </Text>
+          <PhotoHeader
+            source={IMAGES.facade}
+            height={120}
+            title={`Namaste ${me.name.split(' ')[0]}`}
+            subtitle={rows.length ? `${rows.length} lot${rows.length > 1 ? 's' : ''} to deliver` : 'No lots right now'}
+          />
           {q.error ? <ErrorBox message={(q.error as Error).message} onRetry={() => q.refetch()} /> : null}
           {q.isLoading ? <Loading /> : null}
         </>

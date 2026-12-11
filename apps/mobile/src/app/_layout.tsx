@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/auth';
+import { withBackdrop } from '@/components/brand';
 import { homeFor } from '@/nav';
 import { colors } from '@/theme';
+
+const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent', primary: colors.primary, card: '#fff' } };
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
@@ -39,11 +42,12 @@ function Gate() {
 
   return (
     <Stack
+      screenLayout={withBackdrop}
       screenOptions={{
         headerStyle: { backgroundColor: colors.primary },
         headerTintColor: '#fff',
         headerTitleStyle: { fontWeight: '700' },
-        contentStyle: { backgroundColor: colors.bg },
+        contentStyle: { backgroundColor: 'transparent' },
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -64,8 +68,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
-          <Gate />
+          <ThemeProvider value={navTheme}>
+            <StatusBar style="light" />
+            <Gate />
+          </ThemeProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

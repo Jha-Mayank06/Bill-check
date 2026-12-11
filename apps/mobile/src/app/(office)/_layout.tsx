@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/auth';
+import { withBackdrop } from '@/components/brand';
 import { colors } from '@/theme';
 
 export default function OfficeTabs() {
@@ -8,13 +9,15 @@ export default function OfficeTabs() {
   const admin = user?.role === 'ADMIN';
   return (
     <Tabs
+      screenLayout={withBackdrop}
       screenOptions={{
         headerStyle: { backgroundColor: colors.primary },
         headerTintColor: '#fff',
         headerTitleStyle: { fontWeight: '700' },
         tabBarActiveTintColor: colors.primary,
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-        sceneStyle: { backgroundColor: colors.bg },
+        sceneStyle: { backgroundColor: 'transparent' },
+        tabBarStyle: { backgroundColor: 'rgba(255,255,255,0.97)' },
       }}
     >
       <Tabs.Screen

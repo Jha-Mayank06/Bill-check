@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DEMO_MODE } from '@/api';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/api/demo';
 import { useAuth } from '@/auth';
+import { FILL, IMAGES, Logo } from '@/components/brand';
 import { Button, ErrorBox, Field, PasswordField } from '@/components/ui';
 import { colors } from '@/theme';
 
@@ -28,18 +29,19 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.primary }}>
+    <ImageBackground source={IMAGES.loginBuilding} style={{ flex: 1, backgroundColor: colors.primaryDark }} imageStyle={FILL} resizeMode="cover">
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,30,80,0.45)' }]} pointerEvents="none" />
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', backgroundColor: 'rgba(10,20,55,0.45)' }} pointerEvents="none" />
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', marginBottom: 28 }}>
-            <View style={{ width: 76, height: 76, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 30, fontWeight: '900', color: colors.primary }}>AM</Text>
-            </View>
-            <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 14 }}>Bill Check</Text>
-            <Text style={{ color: '#CCFBF1', fontSize: 15, marginTop: 4 }}>Anand Marbles · delivery tracking</Text>
+            <Logo size={96} />
+            <Text style={shadow({ color: '#fff', fontSize: 30, fontWeight: '800', marginTop: 14 })}>Bill Check</Text>
+            <Text style={shadow({ color: '#fff', fontSize: 15, marginTop: 4, opacity: 0.92 })}>Anand Marble · delivery tracking</Text>
           </View>
 
-          <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 20, maxWidth: 440, width: '100%', alignSelf: 'center' }}>
+          <View style={{ backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 20, padding: 20, borderTopWidth: 4, borderTopColor: colors.accent, maxWidth: 440, width: '100%', alignSelf: 'center' }}>
             {error ? <ErrorBox message={error} /> : null}
             <Field label="Emp ID" value={empId} onChangeText={setEmpId} autoCapitalize="characters" autoCorrect={false} placeholder="e.g. DRV001" />
             <PasswordField label="Password" value={password} onChangeText={setPassword} onSubmitEditing={() => submit()} />
@@ -49,20 +51,20 @@ export default function Login() {
 
           {DEMO_MODE ? (
             <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center', marginTop: 18 }}>
-              <Text style={{ color: '#CCFBF1', textAlign: 'center', marginBottom: 10 }}>Demo mode · sample data, nothing is saved. Tap a role to try it:</Text>
+              <Text style={{ color: '#fff', textAlign: 'center', marginBottom: 10 }}>Demo mode · sample data, nothing is saved. Tap a role to try it:</Text>
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                 {DEMO_ACCOUNTS.map((a) => (
                   <Pressable
                     key={a.empId}
                     accessibilityRole="button"
                     onPress={() => { setEmpId(a.empId); setPassword(DEMO_PASSWORD); submit(a.empId, DEMO_PASSWORD); }}
-                    style={({ pressed }) => ({ backgroundColor: pressed ? '#134E4A' : '#115E59', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: '#5EEAD4' })}
+                    style={({ pressed }) => ({ backgroundColor: pressed ? colors.primaryDark : 'rgba(31,63,154,0.85)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' })}
                   >
                     <Text style={{ color: '#fff', fontWeight: '700' }}>{a.label}</Text>
                   </Pressable>
                 ))}
               </View>
-              <Text style={{ color: '#CCFBF1', textAlign: 'center', marginTop: 10, fontSize: 13 }}>
+              <Text style={{ color: '#fff', textAlign: 'center', marginTop: 10, fontSize: 13 }}>
                 Or type ADM001, CSH001 or DRV001 with password {DEMO_PASSWORD}. Log out from the Me tab to switch.
               </Text>
             </View>
@@ -70,5 +72,8 @@ export default function Login() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </ImageBackground>
   );
 }
+
+const shadow = (style: object) => ({ ...style, textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 });

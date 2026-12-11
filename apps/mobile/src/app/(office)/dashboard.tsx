@@ -5,8 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/api';
 import { BillCard } from '@/components/BillCard';
 import { ImportBanner } from '@/components/ImportBanner';
+import { IMAGES, Logo, PhotoHeader } from '@/components/brand';
 import { Card, Empty, ErrorBox, IconName, SectionTitle } from '@/components/ui';
 import { fmtDuration, startOfTodayIST } from '@/format';
+
+const todayLabel = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
 import { colors } from '@/theme';
 
 function Tile({ icon, label, value, tint }: { icon: IconName; label: string; value: string | number; tint: string }) {
@@ -38,6 +41,13 @@ export default function Dashboard() {
       contentContainerStyle={{ padding: 16, maxWidth: 760, width: '100%', alignSelf: 'center' }}
       refreshControl={<RefreshControl refreshing={today.isRefetching} onRefresh={() => { today.refetch(); active.refetch(); }} />}
     >
+      <PhotoHeader
+        source={IMAGES.mainShop}
+        height={170}
+        title="Anand Marble · Main branch"
+        subtitle={`${todayLabel()} · ${delivered.length} of ${t.length} delivered`}
+        right={<Logo size={52} />}
+      />
       <ImportBanner />
       {today.error ? <ErrorBox message={(today.error as Error).message} onRetry={() => today.refetch()} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>

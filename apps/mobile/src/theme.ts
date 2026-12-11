@@ -2,13 +2,17 @@ import { BillStatus } from './api';
 
 export const colors = {
   bg: '#F5F5F4',
-  card: '#FFFFFF',
+  // Frosted white: almost solid so text stays readable in sunlight, with a hint of the showroom behind.
+  card: 'rgba(255,255,255,0.94)',
   text: '#1C1917',
   muted: '#78716C',
   border: '#E7E5E4',
-  primary: '#0F766E',
-  primaryDark: '#115E59',
-  primarySoft: '#CCFBF1',
+  // From the Anand Marble logo: royal blue badge, red swoosh, grey ribbon.
+  primary: '#1F3F9A',
+  primaryDark: '#162E73',
+  primarySoft: '#E3E9F8',
+  accent: '#D7262E',
+  ribbon: '#3A3F45',
   danger: '#B91C1C',
   dangerSoft: '#FEE2E2',
   warn: '#B45309',

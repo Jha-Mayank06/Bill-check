@@ -202,7 +202,7 @@ export function Dialog({
 }
 
 export const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
+  card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: 'rgba(231,229,228,0.9)', marginBottom: 12, boxShadow: '0 2px 10px rgba(28,25,23,0.07)' },
   btn: { minHeight: 48, borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnBig: { minHeight: 60, borderRadius: 14 },
   btnText: { fontSize: 16, fontWeight: '700' },
