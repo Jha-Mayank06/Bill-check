@@ -10,7 +10,7 @@ customer's signature as proof, and every step timestamped.
 |---|---|---|
 | `apps/api`: Node + Express + PostgreSQL API | VPS (Coolify) | **Stage A: done** |
 | `packages/shared`: zod schemas shared by API, app and agent | – | done |
-| BUSY sync agent (reads BUSY's Access database, sends delivery bills to the API) | Main shop PC | next |
+| `apps/sync-agent`: BUSY sync agent (Python, reads BUSY's Access database read-only) | Main shop PC | **built, mapping to confirm on-site** |
 | `apps/mobile`: Android app (Expo) for Admin, Cashier, Driver | Staff phones | after the agent |
 
 ```

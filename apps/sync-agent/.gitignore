@@ -1,0 +1,7 @@
+config.ini
+mapping.ini
+state.json
+*.log
+*.log.*
+explore-report*.txt
+__pycache__/
