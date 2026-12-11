@@ -49,7 +49,7 @@ export default function Login() {
 
           {DEMO_MODE ? (
             <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center', marginTop: 18 }}>
-              <Text style={{ color: '#CCFBF1', textAlign: 'center', marginBottom: 10 }}>Demo mode · sample data, nothing is saved. Try as:</Text>
+              <Text style={{ color: '#CCFBF1', textAlign: 'center', marginBottom: 10 }}>Demo mode · sample data, nothing is saved. Tap a role to try it:</Text>
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                 {DEMO_ACCOUNTS.map((a) => (
                   <Pressable
@@ -62,6 +62,9 @@ export default function Login() {
                   </Pressable>
                 ))}
               </View>
+              <Text style={{ color: '#CCFBF1', textAlign: 'center', marginTop: 10, fontSize: 13 }}>
+                Or type ADM001, CSH001 or DRV001 with password {DEMO_PASSWORD}. Log out from the Me tab to switch.
+              </Text>
             </View>
           ) : null}
         </ScrollView>

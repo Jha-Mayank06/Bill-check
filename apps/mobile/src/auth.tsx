@@ -48,8 +48,10 @@ export function useAuth() {
   return v;
 }
 
-export function useMe() {
+// Shown for a moment while screens close after logout, before the app moves to the login screen.
+const SIGNED_OUT: User = { id: '', empId: '', name: '', phone: null, role: 'DRIVER', mustChangePassword: false, isActive: false };
+
+export function useMe(): User {
   const { user } = useAuth();
-  if (!user) throw new Error('Not logged in');
-  return user;
+  return user ?? SIGNED_OUT;
 }
