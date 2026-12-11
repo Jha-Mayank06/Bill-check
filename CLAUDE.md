@@ -2,6 +2,7 @@
 
 - npm workspaces monorepo: `packages/shared` (zod schemas/enums), `apps/api` (Express + Prisma + Postgres).
 - `apps/sync-agent`: Python (stdlib + pyodbc) agent for the shop PC; tests: `cd apps/sync-agent && python -m unittest discover -s tests`.
+- `apps/mobile`: Expo SDK 58 + Expo Router app (routes in `src/app`). Demo mode (`src/api/demo.ts`) when `EXPO_PUBLIC_API_URL` is empty; keep it in step with the API rules. Type-check: `npx tsc --noEmit` in `apps/mobile`.
 - Build shared before the API: `npm run build -w @bill-check/shared`.
 - Type-check: `npm run typecheck`. Tests: `npm test` (needs Postgres; test DB `billcheck_test`, reset by jest globalSetup).
 - New DB change: edit `apps/api/prisma/schema.prisma`, then `npm run db:migrate -- --name <change>`.
