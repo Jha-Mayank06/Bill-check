@@ -1,0 +1,162 @@
+// Bill Check database schema.
+// Based on PRD v1 §6, changed by the Dec 2026 brief:
+// bills are imported from BUSY (no cashier entry), proof is photo + signature (no OTP).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CASHIER
+  DRIVER
+}
+
+enum BillStatus {
+  CREATED
+  ASSIGNED
+  LOADED
+  LEFT
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  empId              String    @unique @map("emp_id") @db.VarChar(20) // stored upper-case
+  name               String    @db.VarChar(100)
+  phone              String?   @db.VarChar(15)
+  role               Role
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  isActive           Boolean   @default(true) @map("is_active")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
+  createdById        String?   @map("created_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy      User?          @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers   User[]         @relation("UserCreatedBy")
+  refreshTokens  RefreshToken[]
+  assignedBills  Bill[]         @relation("BillAssignedBy")
+  driverBills    Bill[]         @relation("BillDriver")
+  cancelledBills Bill[]         @relation("BillCancelledBy")
+  events         BillEvent[]
+
+  @@map("users")
+}
+
+model Bill {
+  id          String     @id @default(uuid()) @db.Uuid
+  uniqueCode  String     @unique @map("unique_code") @db.VarChar(20) // BC-YYMMDD-XXXX
+  // ---- from BUSY ----
+  billNo      String     @unique @map("bill_no") @db.VarChar(50) // e.g. PRS/7713/2026-27 (FY is part of it)
+  branch      String     @db.VarChar(20) // invoice series, e.g. PRS
+  billedAt    DateTime   @map("billed_at") @db.Timestamptz
+  partyName   String     @map("party_name") @db.VarChar(200)
+  partyPhone  String?    @map("party_phone") @db.VarChar(15) // +91XXXXXXXXXX or null
+  address     String?
+  salesman    String?    @db.VarChar(100)
+  vehicleNo   String     @map("vehicle_no") @db.VarChar(30)
+  items       Json       @default("[]") // [{ name, qty, unit?, godown? }]
+  grandTotal  Decimal?   @map("grand_total") @db.Decimal(14, 2) // admin only
+  sourceRef   String?    @map("source_ref") @db.VarChar(100)
+  // ---- delivery tracking ----
+  status      BillStatus @default(CREATED)
+  assignedById String?   @map("assigned_by") @db.Uuid // cashier/admin who assigned the driver
+  driverId    String?    @map("driver_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz // imported into Bill Check
+  assignedAt  DateTime?  @map("assigned_at") @db.Timestamptz
+  loadedAt    DateTime?  @map("loaded_at") @db.Timestamptz
+  leftAt      DateTime?  @map("left_at") @db.Timestamptz
+  deliveredAt DateTime?  @map("delivered_at") @db.Timestamptz
+  cancelledAt DateTime?  @map("cancelled_at") @db.Timestamptz
+  cancelReason String?   @map("cancel_reason")
+  cancelledById String?  @map("cancelled_by") @db.Uuid
+  closedWithoutProofReason String? @map("closed_without_proof_reason")
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  assignedBy  User?       @relation("BillAssignedBy", fields: [assignedById], references: [id])
+  driver      User?       @relation("BillDriver", fields: [driverId], references: [id])
+  cancelledBy User?       @relation("BillCancelledBy", fields: [cancelledById], references: [id])
+  events      BillEvent[]
+  proof       BillProof?
+
+  @@index([status])
+  @@index([driverId])
+  @@index([createdAt])
+  @@index([billedAt])
+  @@index([partyPhone])
+  @@index([branch])
+  @@map("bills")
+}
+
+model BillProof {
+  id             String   @id @default(uuid()) @db.Uuid
+  billId         String   @unique @map("bill_id") @db.Uuid
+  photoPath      String   @map("photo_path") // relative to UPLOAD_DIR
+  signaturePath  String   @map("signature_path")
+  receivedByName String?  @map("received_by_name") @db.VarChar(100)
+  uploadedById   String   @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  bill Bill @relation(fields: [billId], references: [id])
+
+  @@map("bill_proofs")
+}
+
+model BillEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  billId    String   @map("bill_id") @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid // null = system (BUSY import)
+  event     String   @db.VarChar(30)
+  meta      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  bill  Bill  @relation(fields: [billId], references: [id])
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([billId, createdAt])
+  @@map("bill_events")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model DailyCounter {
+  day     DateTime @id @db.Date
+  lastSeq Int      @map("last_seq")
+
+  @@map("daily_counters")
+}
+
+/// One row per call from the BUSY sync agent (also used as its heartbeat).
+model ImportRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  receivedAt   DateTime @default(now()) @map("received_at") @db.Timestamptz
+  agentVersion String?  @map("agent_version") @db.VarChar(50)
+  received     Int
+  created      Int
+  updated      Int
+  skipped      Int
+
+  @@index([receivedAt])
+  @@map("import_runs")
+}
