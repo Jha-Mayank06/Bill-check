@@ -1,6 +1,7 @@
 # Bill Check: notes for Claude Code
 
 - npm workspaces monorepo: `packages/shared` (zod schemas/enums), `apps/api` (Express + Prisma + Postgres).
+- `apps/sync-agent`: Python (stdlib + pyodbc) agent for the shop PC; tests: `cd apps/sync-agent && python -m unittest discover -s tests`.
 - Build shared before the API: `npm run build -w @bill-check/shared`.
 - Type-check: `npm run typecheck`. Tests: `npm test` (needs Postgres; test DB `billcheck_test`, reset by jest globalSetup).
 - New DB change: edit `apps/api/prisma/schema.prisma`, then `npm run db:migrate -- --name <change>`.
