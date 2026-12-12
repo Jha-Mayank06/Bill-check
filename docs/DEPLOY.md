@@ -8,6 +8,7 @@
 4. **Environment variables** (see `.env.example`):
    - `DATABASE_URL` = the internal URL of the Postgres resource
    - `JWT_ACCESS_SECRET`, `IMPORT_API_KEY`: long random strings (`openssl rand -base64 48`)
+   - `PUBLIC_URL`: the API's public address (e.g. `https://billcheck.example.com`), used in delivery links for hired drivers
    - `IMPORT_BRANCHES=PRS` (main shop series; confirm on-site)
    - `SEED_ADMIN_EMP_ID`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD`
 5. **Domain:** set the subdomain (e.g. `billcheck.<your-domain>`) and let Coolify issue HTTPS.

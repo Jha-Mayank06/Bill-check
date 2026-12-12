@@ -45,13 +45,29 @@ Users with a temporary password get 403 on everything except `/auth/*` until the
 | GET | `/bills?status=&active=true&from=&to=&driverId=&branch=&q=&page=&limit=` | Admin, Cashier: all. Driver: own lots |
 | GET | `/bills/:id` | scoped |
 | GET | `/bills/:id/events` | scoped; audit timeline (`actor: null` = BUSY import) |
-| POST | `/bills/:id/assign` | Admin, Cashier: `{ driverId }` |
-| POST | `/bills/:id/loaded` | assigned Driver |
-| POST | `/bills/:id/left` | assigned Driver |
-| POST | `/bills/:id/deliver` | assigned Driver; multipart: `photo`, `signature` (JPEG/PNG), `receivedByName?` |
+| POST | `/bills/:id/assign` | Admin, Cashier: `{ driverId }` or `{ hiredDriver: { name, phone } }`, plus optional `vehicleNo`, `vehicleHired` (vehicle for this trip; default is BUSY's Vehicle No.) |
+| POST | `/bills/:id/loaded` | assigned Driver; Admin/Cashier only for a hired driver |
+| POST | `/bills/:id/left` | assigned Driver; Admin/Cashier only for a hired driver |
+| POST | `/bills/:id/deliver` | assigned Driver (Admin/Cashier for a hired driver); multipart: `photo`, `signature` (JPEG/PNG), `receivedByName?` |
+| POST | `/bills/:id/delivery-link` | Admin, Cashier, hired-driver bills only: `{ url, expiresAt }`, a new 48-hour link (the old one stops working) |
 | GET | `/bills/:id/proof/photo`, `/bills/:id/proof/signature` | scoped |
 | POST | `/bills/:id/cancel` | Admin, Cashier: `{ reason }` |
 | POST | `/bills/:id/close-without-proof` | Admin: `{ reason }` |
+
+## Hired / outside drivers
+A bill can go with a driver from outside who has no account (`hiredDriver` on assign, `driver: null`).
+The counter marks Loaded / Left for them, or sends the delivery link on WhatsApp. The link opens a
+page served by this API at `/d/<token>` (no login) that calls:
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/public/delivery/:token` | bill for the driver: party, phone, address, items, vehicle, status. No amounts |
+| POST | `/public/delivery/:token/left` | from ASSIGNED or LOADED (loading is recorded at the same moment) |
+| POST | `/public/delivery/:token/deliver` | from LEFT; multipart like `/bills/:id/deliver` |
+
+Only the sha256 of the token is stored. A new assignment, cancel or close ends the link; it also
+expires after 48 hours. Tokens are removed from request logs. Events made through the link have
+`actor: null` and `meta.via = "link"`.
 
 ## BUSY import (sync agent)
 `POST /import/bills` with header `X-Import-Key: <IMPORT_API_KEY>`:

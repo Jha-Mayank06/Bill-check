@@ -11,7 +11,7 @@ customer's signature as proof, and every step timestamped.
 | `apps/api`: Node + Express + PostgreSQL API | VPS (Coolify) | **Stage A: done** |
 | `packages/shared`: zod schemas shared by API, app and agent | – | done |
 | `apps/sync-agent`: BUSY sync agent (Python, reads BUSY's Access database read-only) | Main shop PC | **built, mapping to confirm on-site** |
-| `apps/mobile`: Android app (Expo) for Admin, Cashier, Driver | Staff phones | after the agent |
+| `apps/mobile`: Android app (Expo) for Admin, Cashier, Driver, with a demo mode | Staff phones | **built; APK needs Expo account + API address** |
 
 ```
 Main PC (BUSY 21, Access) ── sync agent, read-only, every 2–5 min ──HTTPS──► API on VPS ──► PostgreSQL + photos

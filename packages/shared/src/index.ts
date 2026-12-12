@@ -70,7 +70,38 @@ export const updateUserSchema = z
 export const resetPasswordSchema = z.object({ tempPassword: passwordSchema });
 
 // ---------- Bills ----------
-export const assignSchema = z.object({ driverId: z.string().uuid() });
+/** Vehicle no. as typed: upper-case, spaces and dashes removed (BR 01 GF-7839 → BR01GF7839). */
+export const vehicleNoSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase().replace(/[\s-]/g, ''))
+  .pipe(z.string().min(4, 'Enter the vehicle number').max(30));
+
+/**
+ * Assign a bill to one of our drivers (driverId) or to a hired / outside driver who has no
+ * account (hiredDriver). The vehicle is chosen per trip; when left out, BUSY's Vehicle No. is used.
+ */
+export const assignSchema = z
+  .object({
+    driverId: z.string().uuid().optional(),
+    hiredDriver: z
+      .object({
+        name: z.string().trim().min(2, "Enter the driver's name").max(100),
+        phone: z
+          .string()
+          .trim()
+          .refine((p) => normalizeIndianMobile(p) !== null, 'Enter a 10-digit mobile number')
+          .transform((p) => normalizeIndianMobile(p)!),
+      })
+      .optional(),
+    vehicleNo: vehicleNoSchema.optional(),
+    vehicleHired: z.boolean().optional(),
+  })
+  .refine((v) => (v.driverId ? 1 : 0) + (v.hiredDriver ? 1 : 0) === 1, {
+    message: 'Choose one of our drivers or enter a hired driver',
+    path: ['driverId'],
+  });
+export type AssignInput = z.infer<typeof assignSchema>;
 export const cancelSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 export const closeWithoutProofSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 

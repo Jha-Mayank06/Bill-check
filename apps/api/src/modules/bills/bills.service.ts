@@ -3,7 +3,8 @@ import { prisma, Tx } from '../../lib/db';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { minutesBetween } from '../../lib/time';
 import { AuthUser } from '../../middleware/auth';
-import { BillAction, cashierMayCancel, FINAL_STATUSES, STATUS_ORDER, TRANSITIONS } from './bill.state';
+import { AssignInput } from '@bill-check/shared';
+import { BillAction, cashierMayCancel, FINAL_STATUSES, isHiredDriverBill, STATUS_ORDER, TRANSITIONS } from './bill.state';
 
 type Person = Pick<User, 'id' | 'empId' | 'name'>;
 export type BillWithRelations = Bill & {
@@ -30,11 +31,18 @@ export function serializeBill(b: BillWithRelations, viewer: AuthUser) {
     partyPhone: b.partyPhone,
     address: b.address,
     salesman: b.salesman,
-    vehicleNo: b.vehicleNo,
+    // Vehicle used for this trip (chosen at assign), else the one typed in BUSY.
+    vehicleNo: b.tripVehicleNo ?? b.vehicleNo,
+    busyVehicleNo: b.vehicleNo,
+    vehicleHired: b.vehicleHired,
     items: b.items,
     grandTotal: viewer.role === 'ADMIN' && b.grandTotal !== null ? Number(b.grandTotal) : undefined,
     status: b.status,
     driver: b.driver,
+    hiredDriver: b.hiredDriverName ? { name: b.hiredDriverName, phone: b.hiredDriverPhone } : null,
+    deliveryLinkActive:
+      viewer.role !== 'DRIVER' && !!b.deliveryLinkHash && !!b.deliveryLinkExpiresAt && b.deliveryLinkExpiresAt > new Date(),
+    deliveryLinkExpiresAt: viewer.role !== 'DRIVER' && b.deliveryLinkHash ? b.deliveryLinkExpiresAt : null,
     assignedBy: b.assignedBy,
     createdAt: b.createdAt,
     assignedAt: b.assignedAt,
@@ -97,6 +105,8 @@ export async function listBills(
         { partyName: { contains: q, mode: 'insensitive' } },
         { partyPhone: { contains: q.replace(/\D/g, '') || q } },
         { vehicleNo: { contains: q, mode: 'insensitive' } },
+        { tripVehicleNo: { contains: q.toUpperCase().replace(/[\s-]/g, ''), mode: 'insensitive' } },
+        { hiredDriverName: { contains: q, mode: 'insensitive' } },
       ],
     });
   }
@@ -138,7 +148,7 @@ export async function listEvents(id: string, viewer: AuthUser) {
 }
 
 /** Locks the bill row for the rest of the transaction. */
-async function lockBill(tx: Tx, id: string) {
+export async function lockBill(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM bills WHERE id = ${id}::uuid FOR UPDATE`;
   const b = await tx.bill.findUnique({ where: { id } });
   if (!b) throw notFound('Bill not found');
@@ -149,6 +159,9 @@ function checkAllowed(action: BillAction, bill: Bill, actor: AuthUser) {
   const rule = TRANSITIONS[action];
   if (!rule.roles.includes(actor.role)) throw forbidden();
   if (actor.role === 'DRIVER' && bill.driverId !== actor.id) throw notFound('Bill not found');
+  if (actor.role !== 'DRIVER' && (action === 'loaded' || action === 'left' || action === 'deliver') && !isHiredDriverBill(bill)) {
+    throw forbidden('Only the assigned driver can do this step');
+  }
   if (FINAL_STATUSES.includes(bill.status)) {
     throw conflict('BILL_FINALIZED', `This bill is already ${bill.status.toLowerCase()}`);
   }
@@ -157,41 +170,70 @@ function checkAllowed(action: BillAction, bill: Bill, actor: AuthUser) {
   }
 }
 
-async function addEvent(tx: Tx, billId: string, actorId: string | null, event: string, meta?: object) {
+export async function addEvent(tx: Tx, billId: string, actorId: string | null, event: string, meta?: object) {
   await tx.billEvent.create({
     data: { billId, actorId, event, meta: meta as Prisma.InputJsonValue | undefined },
   });
 }
 
-async function reload(id: string) {
+export async function reload(id: string) {
   return prisma.bill.findUniqueOrThrow({ where: { id }, include: billInclude });
 }
 
-export async function assignDriver(id: string, driverId: string, actor: AuthUser) {
+export async function assignDriver(id: string, input: AssignInput, actor: AuthUser) {
   await prisma.$transaction(async (tx) => {
     const bill = await lockBill(tx, id);
-    const driver = await tx.user.findUnique({ where: { id: driverId } });
-    if (!driver || driver.role !== 'DRIVER' || !driver.isActive) {
-      throw badRequest('INVALID_DRIVER', 'Choose an active driver');
+    let driverName: string;
+    if (input.driverId) {
+      const driver = await tx.user.findUnique({ where: { id: input.driverId } });
+      if (!driver || driver.role !== 'DRIVER' || !driver.isActive) {
+        throw badRequest('INVALID_DRIVER', 'Choose an active driver');
+      }
+      driverName = driver.name;
+    } else {
+      driverName = input.hiredDriver!.name;
     }
     checkAllowed('assign', bill, actor);
-    if (bill.status === 'ASSIGNED' && bill.driverId === driverId) return; // nothing to change
+    // The trip vehicle is only stored when it differs from BUSY's, so BUSY corrections still show.
+    const tripVehicleNo = input.vehicleNo && input.vehicleNo !== bill.vehicleNo ? input.vehicleNo : null;
+    const vehicleHired = input.vehicleHired ?? false;
+    const hiredName = input.hiredDriver?.name ?? null;
+    const hiredPhone = input.hiredDriver?.phone ?? null;
+    const same =
+      bill.status === 'ASSIGNED' &&
+      bill.driverId === (input.driverId ?? null) &&
+      bill.hiredDriverName === hiredName &&
+      bill.hiredDriverPhone === hiredPhone &&
+      bill.tripVehicleNo === tripVehicleNo &&
+      bill.vehicleHired === vehicleHired;
+    if (same) return; // nothing to change
     const now = new Date();
-    const reassign = bill.driverId !== null;
+    const reassign = bill.driverId !== null || bill.hiredDriverName !== null;
     await tx.bill.update({
       where: { id },
       data: {
         status: 'ASSIGNED',
-        driverId,
+        driverId: input.driverId ?? null,
+        hiredDriverName: hiredName,
+        hiredDriverPhone: hiredPhone,
+        tripVehicleNo,
+        vehicleHired,
         assignedById: actor.id,
         assignedAt: now,
         loadedAt: null,
+        // A new assignment cancels any delivery link sent earlier.
+        deliveryLinkHash: null,
+        deliveryLinkExpiresAt: null,
       },
     });
     await addEvent(tx, id, actor.id, reassign ? 'REASSIGNED' : 'ASSIGNED', {
       fromDriverId: bill.driverId,
-      toDriverId: driverId,
-      toDriverName: driver.name,
+      fromHiredDriverName: bill.hiredDriverName,
+      toDriverId: input.driverId ?? null,
+      toDriverName: driverName,
+      hiredDriver: !input.driverId,
+      vehicleNo: tripVehicleNo ?? bill.vehicleNo,
+      vehicleHired,
     });
   });
   return reload(id);
@@ -249,7 +291,10 @@ export async function deliverWithProof(
       },
     });
     await tx.bill.update({ where: { id }, data: { status: 'DELIVERED', deliveredAt: now } });
-    await addEvent(tx, id, actor.id, 'DELIVERED', { proof: 'photo+signature' });
+    await addEvent(tx, id, actor.id, 'DELIVERED', {
+      proof: 'photo+signature',
+      ...(actor.role !== 'DRIVER' ? { forHiredDriver: bill.hiredDriverName } : {}),
+    });
     created = true;
   });
   return { bill: await reload(id), created };
@@ -264,7 +309,14 @@ export async function cancelBill(id: string, reason: string, actor: AuthUser) {
     }
     await tx.bill.update({
       where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason, cancelledById: actor.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancelReason: reason,
+        cancelledById: actor.id,
+        deliveryLinkHash: null,
+        deliveryLinkExpiresAt: null,
+      },
     });
     await addEvent(tx, id, actor.id, 'CANCELLED', { reason, fromStatus: bill.status });
   });
@@ -277,7 +329,13 @@ export async function closeWithoutProof(id: string, reason: string, actor: AuthU
     checkAllowed('closeWithoutProof', bill, actor);
     await tx.bill.update({
       where: { id },
-      data: { status: 'DELIVERED', deliveredAt: new Date(), closedWithoutProofReason: reason },
+      data: {
+        status: 'DELIVERED',
+        deliveredAt: new Date(),
+        closedWithoutProofReason: reason,
+        deliveryLinkHash: null,
+        deliveryLinkExpiresAt: null,
+      },
     });
     await addEvent(tx, id, actor.id, 'CLOSED_WITHOUT_PROOF', { reason, fromStatus: bill.status });
   });

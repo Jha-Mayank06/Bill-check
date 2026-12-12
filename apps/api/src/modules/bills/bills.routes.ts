@@ -46,15 +46,14 @@ billsRouter.post(
   '/:id/assign',
   requireRole('ADMIN', 'CASHIER'),
   ah(async (req, res) => {
-    const { driverId } = parse(assignSchema, req.body);
-    const b = await bills.assignDriver(parse(idParam, req.params.id), driverId, req.user!);
+    const input = parse(assignSchema, req.body);
+    const b = await bills.assignDriver(parse(idParam, req.params.id), input, req.user!);
     res.json({ bill: bills.serializeBill(b, req.user!) });
   }),
 );
 
 billsRouter.post(
   '/:id/loaded',
-  requireRole('DRIVER'),
   ah(async (req, res) => {
     const b = await bills.markLoaded(parse(idParam, req.params.id), req.user!);
     res.json({ bill: bills.serializeBill(b, req.user!) });
@@ -63,7 +62,6 @@ billsRouter.post(
 
 billsRouter.post(
   '/:id/left',
-  requireRole('DRIVER'),
   ah(async (req, res) => {
     const b = await bills.markLeft(parse(idParam, req.params.id), req.user!);
     res.json({ bill: bills.serializeBill(b, req.user!) });
@@ -80,7 +78,6 @@ const deliverBody = z.object({ receivedByName: z.string().trim().max(100).option
 // multipart/form-data: photo (JPEG/PNG), signature (PNG/JPEG), receivedByName (optional)
 billsRouter.post(
   '/:id/deliver',
-  requireRole('DRIVER'),
   upload.fields([
     { name: 'photo', maxCount: 1 },
     { name: 'signature', maxCount: 1 },
