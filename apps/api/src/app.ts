@@ -11,10 +11,13 @@ import { authRouter } from './modules/auth/auth.routes';
 import { billsRouter } from './modules/bills/bills.routes';
 import { linkPageRouter, publicLinkRouter, staffLinkRouter } from './modules/delivery-link/delivery-link.routes';
 import { importRouter } from './modules/imports/imports.routes';
+import { integrationsRouter, proofPublicRouter } from './modules/integrations/integrations.routes';
 import { driversRouter, usersRouter } from './modules/users/users.routes';
 
 export function redactLinkTokens(url: string | undefined) {
-  return url?.replace(/\/(d|delivery)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]');
+  return url
+    ?.replace(/\/(d|delivery)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]')
+    .replace(/([?&]sig=)[^&]*/g, '$1[sig]');
 }
 
 export function createApp() {
@@ -54,7 +57,9 @@ export function createApp() {
   api.use('/drivers', driversRouter);
   api.use('/bills', staffLinkRouter);
   api.use('/bills', billsRouter);
+  api.use('/public', proofPublicRouter);
   api.use('/public', publicLinkRouter);
+  api.use('/integrations', integrationsRouter);
   app.use('/api/v1', api);
   app.use(linkPageRouter);
 

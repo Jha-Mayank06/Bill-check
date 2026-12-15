@@ -69,6 +69,17 @@ Only the sha256 of the token is stored. A new assignment, cancel or close ends t
 expires after 48 hours. Tokens are removed from request logs. Events made through the link have
 `actor: null` and `meta.via = "link"`.
 
+## WhatsApp bot
+- **Events out:** on LEFT and DELIVERED (also closed without proof) the API POSTs to `NOTIFY_WEBHOOK_URL`
+  with headers `X-BillCheck-Event` (`bill.left` / `bill.delivered`) and
+  `X-BillCheck-Signature: sha256=<HMAC-SHA256(raw body, NOTIFY_SECRET)>`. Body:
+  `{ event, eventId, sentAt, bill: { billNo, uniqueCode, partyName, partyPhone, address, vehicleNo,
+  driverName, driverPhone, items, leftAt, deliveredAt, receivedByName, proofPhotoUrl } }`. No amounts.
+  `proofPhotoUrl` is a signed public address (7 days). Up to 3 tries on network errors and 5xx; never
+  blocks the driver.
+- **Status lookup:** `GET /integrations/bills?phone=<mobile>` with `X-Bot-Key: <BOT_API_KEY>`: that
+  phone's bills from the last 7 days (not cancelled), newest first, no amounts.
+
 ## BUSY import (sync agent)
 `POST /import/bills` with header `X-Import-Key: <IMPORT_API_KEY>`:
 

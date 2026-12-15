@@ -6,6 +6,7 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers["x-import-key"]',
+      'req.headers["x-bot-key"]',
       '*.password',
       '*.currentPassword',
       '*.newPassword',

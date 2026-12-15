@@ -3,6 +3,7 @@ import { prisma, Tx } from '../../lib/db';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { minutesBetween } from '../../lib/time';
 import { AuthUser } from '../../middleware/auth';
+import { notifyBill } from '../integrations/notify';
 import { AssignInput } from '@bill-check/shared';
 import { BillAction, cashierMayCancel, FINAL_STATUSES, isHiredDriverBill, STATUS_ORDER, TRANSITIONS } from './bill.state';
 
@@ -242,6 +243,7 @@ export async function assignDriver(id: string, input: AssignInput, actor: AuthUs
 /** Driver steps. Repeating a step that already happened returns the bill (weak-network retries). */
 async function driverStep(id: string, actor: AuthUser, action: 'loaded' | 'left') {
   const target: BillStatus = action === 'loaded' ? 'LOADED' : 'LEFT';
+  let changed = false;
   await prisma.$transaction(async (tx) => {
     const bill = await lockBill(tx, id);
     if (
@@ -259,7 +261,9 @@ async function driverStep(id: string, actor: AuthUser, action: 'loaded' | 'left'
       data: action === 'loaded' ? { status: 'LOADED', loadedAt: now } : { status: 'LEFT', leftAt: now },
     });
     await addEvent(tx, id, actor.id, target);
+    changed = true;
   });
+  if (changed && action === 'left') void notifyBill('bill.left', id);
   return reload(id);
 }
 
@@ -297,6 +301,7 @@ export async function deliverWithProof(
     });
     created = true;
   });
+  if (created) void notifyBill('bill.delivered', id);
   return { bill: await reload(id), created };
 }
 
@@ -339,5 +344,6 @@ export async function closeWithoutProof(id: string, reason: string, actor: AuthU
     });
     await addEvent(tx, id, actor.id, 'CLOSED_WITHOUT_PROOF', { reason, fromStatus: bill.status });
   });
+  void notifyBill('bill.delivered', id);
   return reload(id);
 }

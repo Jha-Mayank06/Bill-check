@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from '../../lib/errors';
 import { AuthUser } from '../../middleware/auth';
 import { FINAL_STATUSES, isHiredDriverBill } from '../bills/bill.state';
 import { addEvent, lockBill, reload } from '../bills/bills.service';
+import { notifyBill } from '../integrations/notify';
 
 /**
  * One-time delivery link for a hired / outside driver, who has no account.
@@ -77,6 +78,7 @@ async function lockForToken(tx: Parameters<typeof lockBill>[0], token: string) {
 /** "Leaving for delivery". From ASSIGNED the loading is recorded at the same moment. Repeats are fine. */
 export async function leftByToken(token: string) {
   let id = '';
+  let changed = false;
   await prisma.$transaction(async (tx) => {
     const bill = await lockForToken(tx, token);
     id = bill.id;
@@ -92,7 +94,9 @@ export async function leftByToken(token: string) {
     }
     await tx.bill.update({ where: { id }, data: { status: 'LEFT', leftAt: now } });
     await addEvent(tx, id, null, 'LEFT', meta);
+    changed = true;
   });
+  if (changed) void notifyBill('bill.left', id);
   return publicView(await prisma.bill.findUniqueOrThrow({ where: { id } }));
 }
 
@@ -126,6 +130,7 @@ export async function deliverByToken(
     await addEvent(tx, id, null, 'DELIVERED', { via: 'link', by: bill.hiredDriverName, proof: 'photo+signature' });
     created = true;
   });
+  if (created) void notifyBill('bill.delivered', id);
   return { view: publicView(await prisma.bill.findUniqueOrThrow({ where: { id } })), created, billId: id };
 }
 

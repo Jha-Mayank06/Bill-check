@@ -1,0 +1,72 @@
+name: Android app (APK)
+
+# Builds the installable Android app on GitHub's machines, so no Expo account is needed.
+# - Pull requests: build only, to check it still builds.
+# - main / manual run: also publishes the APK as a GitHub release (download from Releases).
+# The server address comes from the repository variable BILLCHECK_API_URL. If it is empty, the APK
+# runs in demo mode with sample data.
+on:
+  pull_request:
+    paths: ['apps/mobile/**', 'package-lock.json', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'package-lock.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.BILLCHECK_API_URL }}
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Version code = run number (so each new APK installs over the old one)
+        run: |
+          node -e "const f='app.json',j=require('./'+f);j.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+        working-directory: apps/mobile
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      - name: Build release APK
+        run: ./gradlew assembleRelease --no-daemon
+        working-directory: apps/mobile/android
+      - name: Sign with the shop's key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          APK=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+            SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+            "$SIGNER" sign --ks /tmp/release.keystore --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias billcheck --key-pass env:KEYSTORE_PASSWORD "$APK"
+            rm /tmp/release.keystore
+          else
+            echo "::warning::No signing key set; the APK is signed with a throwaway debug key"
+          fi
+          MODE=$([ -n "$EXPO_PUBLIC_API_URL" ] && echo live || echo demo)
+          cp "$APK" "bill-check-$MODE-${{ github.run_number }}.apk"
+          echo "APK_FILE=bill-check-$MODE-${{ github.run_number }}.apk" >> "$GITHUB_ENV"
+          echo "MODE=$MODE" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bill-check-apk
+          path: ${{ env.APK_FILE }}
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: Bill Check app ${{ github.run_number }} (${{ env.MODE }})
+          body: Install on staff phones. ${{ env.MODE == 'demo' && 'Demo mode, sample data only.' || format('Connects to {0}', env.EXPO_PUBLIC_API_URL) }}
+          files: ${{ env.APK_FILE }}
+          make_latest: true

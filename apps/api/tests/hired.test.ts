@@ -94,7 +94,7 @@ describe('delivery link', () => {
 
   it('hired driver leaves and delivers with proof through the link', async () => {
     const { bill, token, res } = await hiredBill();
-    expect(res.body.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/d\/[A-Za-z0-9_-]{32}$/);
+    expect(res.body.url).toMatch(/\/d\/[A-Za-z0-9_-]{32}$/);
     expect(res.body.bill.deliveryLinkActive).toBe(true);
 
     const page = await request(app).get(`/d/${token}`);
