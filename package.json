@@ -1,0 +1,14 @@
+{
+  "name": "bill-check",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build": "npm run build -w @bill-check/shared && npm run build -w @bill-check/api",
+    "dev:api": "npm run dev -w @bill-check/api",
+    "test": "npm test -w @bill-check/api",
+    "db:migrate": "npm run db:migrate -w @bill-check/api",
+    "db:seed": "npm run db:seed -w @bill-check/api",
+    "typecheck": "npm run build -w @bill-check/shared && npm run typecheck -w @bill-check/api"
+  },
+  "engines": { "node": ">=20" }
+}
