@@ -16,6 +16,14 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(8),
   CORS_ORIGIN: z.string().optional(),
+  /** Public address of this API, used in delivery links for hired drivers (e.g. https://billcheck.example.com). */
+  PUBLIC_URL: z.string().url().optional(),
+  /** WhatsApp bot (n8n) webhook for "On the way" / "Delivered" messages. Off when empty. */
+  NOTIFY_WEBHOOK_URL: z.string().url().optional(),
+  /** Key for the X-BillCheck-Signature HMAC on webhook calls. Needed with NOTIFY_WEBHOOK_URL. */
+  NOTIFY_SECRET: z.string().min(24).optional(),
+  /** Key the WhatsApp bot sends in X-Bot-Key to look up delivery status. Lookup is off when empty. */
+  BOT_API_KEY: z.string().min(24).optional(),
   LOG_LEVEL: z.string().default('info'),
   TZ_DISPLAY: z.string().default('Asia/Kolkata'),
 });
@@ -30,6 +38,9 @@ export function config(): Config {
     if (!parsed.success) {
       const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
       throw new Error(`Invalid environment: ${issues}`);
+    }
+    if (parsed.data.NOTIFY_WEBHOOK_URL && !parsed.data.NOTIFY_SECRET) {
+      throw new Error('Invalid environment: NOTIFY_SECRET is needed with NOTIFY_WEBHOOK_URL');
     }
     cached = parsed.data;
   }
